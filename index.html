@@ -73,7 +73,7 @@ progress{width:100%;height:8px}
       <span class="muted" id="pickCnt"></span>
     </div>
     <div class="note" id="bleNote" style="display:none"></div>
-    <p class="muted">Chrome/Edge on Android or desktop, over HTTPS (or localhost). The node advertises as “ESP32-S3 Weather”.</p>
+    <p class="muted">Chrome/Edge on Android or desktop, over HTTPS (or localhost). The node advertises as “ThermaLog-ESP32”.</p>
   </section>
 
   <section class="card">
@@ -161,6 +161,7 @@ const OP={FETCH:1,ABORT:2,CLEAR:3,META:4,INTV:5},ST={BEGIN:1,END:2,ERR:3,ABORT:4
 const ERR={1:'node busy',2:'filesystem error',3:'bad argument',4:'clock not synced'};
 const REC=6,DAY=86400,$=id=>document.getElementById(id),nowS=()=>Math.floor(Date.now()/1000);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),fmtN=n=>n.toLocaleString('en-US'),pad=n=>String(n).padStart(2,'0');
+const escHTML=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const MO=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const fmtShort=t=>{const d=new Date(t*1000);return MO[d.getMonth()]+' '+d.getDate()+' '+pad(d.getHours())+':'+pad(d.getMinutes())};
 const fmtFull=t=>{const d=new Date(t*1000);return MO[d.getMonth()]+' '+d.getDate()+', '+d.getFullYear()+' '+pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds())};
@@ -287,7 +288,7 @@ function setUI(on){S.connected=on;$('picker').style.display=on?'none':'';
   $('liveD').textContent='—';$('comfort').textContent='';$('devInfo').textContent='Not connected.';renderPicker()}}
 async function scan(){if(!hasBT()){toast('warn','Web Bluetooth unavailable — use Chrome/Edge over HTTPS.');return}
  setStatus('conn','Scanning…');
- try{const d=await navigator.bluetooth.requestDevice({filters:[{name:'ESP32-S3 Weather'},{namePrefix:'ESP32'},{services:[U.ess]}],
+ try{const d=await navigator.bluetooth.requestDevice({filters:[{name:'ThermaLog-ESP32'},{namePrefix:'ThermaLog'},{services:[U.ess]}],
    optionalServices:[U.ess,U.hist]});devObjs.set(d.id,d);await connect(d)}
  catch(e){if(e&&(e.name==='NotFoundError'||e.name==='NotAllowedError'))toast('warn','Scan cancelled.');
   else if(e&&e.name==='SecurityError')toast('err','Bluetooth needs HTTPS or localhost.');
@@ -340,7 +341,7 @@ $('ivApply').onclick=()=>{const v=clamp(parseInt($('interval').value)||60,10,360
  const b=new ArrayBuffer(3),dv=new DataView(b);dv.setUint8(0,OP.INTV);dv.setUint16(1,v,true);
  write(ble.cmd,b).catch(e=>toast('err',e.message))};
 $('eraseBtn').onclick=()=>{if(!confirm('Erase the node flash log? This cannot be undone.'))return;
- write(ble.cmd,new Uint8Array([OP_CLEAR])).catch(e=>toast('err',e.message))};
+ write(ble.cmd,new Uint8Array([OP.CLEAR])).catch(e=>toast('err',e.message))};
 $('since').onchange=e=>{S.since=e.target.value;LS.set('since',S.since);$('sinceCustom').style.display=S.since==='custom'?'':'none'};
 $('unit').onchange=e=>{S.unit=e.target.value;LS.set('unit',S.unit);renderAll();if(S.live.t!=null)onLive(S.live.t,S.live.h)};
 
@@ -354,7 +355,7 @@ async function renderPicker(){if(S.connected)return;
   .sort((a,b)=>(b.last||0)-(a.last||0));
  $('pickCnt').textContent=list.length+' known';
  $('devList').innerHTML=list.length?list.map(d=>`<div class="drow" data-id="${d.id}">
-   <div class="nm"><b>${d.name}</b><span>${fmtN(d.rec)} cached${d.last?' · seen '+fmtShort(d.last):''}${d.ok?'':' · re-pair needed'}</span></div>
+   <div class="nm"><b>${escHTML(d.name)}</b><span>${fmtN(d.rec)} cached${d.last?' · seen '+fmtShort(d.last):''}${d.ok?'':' · re-pair needed'}</span></div>
    <button data-a="conn" class="${d.ok?'primary':''}">${d.ok?'Connect':'Re-pair'}</button>
    <button data-a="forget" class="danger">Forget</button></div>`).join('')
   :'<p class="muted">No paired nodes yet. Power the ESP32-S3 and scan.</p>';
